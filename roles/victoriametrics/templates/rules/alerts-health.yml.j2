@@ -28,7 +28,7 @@ groups:
           description: "{{ $labels.instance }} of job {{ $labels.job }} has been down for more than 2 minutes."
 
       - alert: ProcessNearFDLimits
-        expr: (process_max_fds - process_open_fds) < 100
+        expr: (process_max_fds{k8s!="true"} - process_open_fds{k8s!="true"}) < 100
         for: 5m
         labels:
           severity: critical

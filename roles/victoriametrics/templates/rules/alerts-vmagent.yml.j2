@@ -122,7 +122,7 @@ groups:
             In this case, consider to decrease load on the vmagent or improve the disk throughput."
 
       - alert: SeriesLimitHourReached
-        expr: (vmagent_hourly_series_limit_current_series / vmagent_hourly_series_limit_max_series) > 0.9
+        expr: (vmagent_hourly_series_limit_current_series{k8s!="true"} / vmagent_hourly_series_limit_max_series{k8s!="true"}) > 0.9
         labels:
           severity: critical
         annotations:
@@ -132,7 +132,7 @@ groups:
             Then samples for new time series will be dropped instead of sending them to remote storage systems."
 
       - alert: SeriesLimitDayReached
-        expr: (vmagent_daily_series_limit_current_series / vmagent_daily_series_limit_max_series) > 0.9
+        expr: (vmagent_daily_series_limit_current_series{k8s!="true"} / vmagent_daily_series_limit_max_series{k8s!="true"}) > 0.9
         labels:
           severity: critical
         annotations:

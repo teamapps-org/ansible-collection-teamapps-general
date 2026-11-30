@@ -28,7 +28,7 @@ groups:
   - name: time
     rules:
       - alert: time sync
-        expr: 'node_timex_sync_status != 1'
+        expr: 'node_timex_sync_status{k8s!="true"} != 1'
         for: 10m
         labels:
           severity: warning
