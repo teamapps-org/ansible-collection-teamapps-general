@@ -45,19 +45,22 @@ tests:
               summary: "CPU of host-03 at 95 °C"
               description: "The CPU of host-03 has been above 90 °C for 15 minutes, at or near its throttling limit. Check the CPU fan (HostFanStopped) and the cooler."
 
-  # host-01's CPU fan spins until 15m, which covers the aligned 15m subquery window (0m, 15m]. It reads 0 RPM from
+  # host-01's CPU fan spins from 1m to 15m, which covers the aligned 15m subquery window (0m, 15m]. It reads 0 RPM from
   # 16m and fires after `for: 5m`. fan1 is unconnected and never spun; the GPU fan (PCI chip) may stop at idle.
   # host-02 has no fan tachometer wired: fan5 reads 0 RPM except for a single glitch sample, which must not count.
+  # host-04 is not scraped from 1m to 14m (a reboot); its first sample afterwards is a glitch, alone in (0m, 15m].
   - interval: 1m
     input_series:
       - series: 'node_hwmon_fan_rpm{job="node",instance="host-01:9100",host="host-01",chip="platform_nct6775_656",sensor="fan2"}'
-        values: "2100x15 0x30"
+        values: "0 2100x14 0x30"
       - series: 'node_hwmon_fan_rpm{job="node",instance="host-01:9100",host="host-01",chip="platform_nct6775_656",sensor="fan1"}'
         values: "0x45"
       - series: 'node_hwmon_fan_rpm{job="node",instance="host-01:9100",host="host-01",chip="0000:00:03_1_0000:09:00_0",sensor="fan1"}'
-        values: "900x15 0x30"
+        values: "0 900x14 0x30"
       - series: 'node_hwmon_fan_rpm{job="node",instance="host-02:9100",host="host-02",chip="platform_nct6775_656",sensor="fan5"}'
         values: "0x7 512 0x37"
+      - series: 'node_hwmon_fan_rpm{job="node",instance="host-04:9100",host="host-04",chip="platform_nct6775_656",sensor="fan5"}'
+        values: "0 _x14 512 0x30"
     alert_rule_test:
       - eval_time: 20m
         groupname: hardware_sensors
@@ -86,15 +89,15 @@ tests:
   - interval: 1m
     input_series:
       - series: 'node_hwmon_fan_rpm{job="node",instance="host-03:9100",host="host-03",chip="platform_nct6775_656",sensor="fan2"}'
-        values: "2300x20 _x40"
+        values: "0 2300x19 _x40"
       - series: 'node_hwmon_chip_names{job="node",instance="host-03:9100",host="host-03",chip="pci0000:00_0000:00:18_3",chip_name="k10temp"}'
         values: "1x60"
       - series: 'node_hwmon_fan_rpm{job="node",instance="host-01:9100",host="host-01",chip="platform_nct6775_656",sensor="fan2"}'
-        values: "2100x20 _x40"
+        values: "0 2100x19 _x40"
       - series: 'node_hwmon_chip_names{job="node",instance="host-01:9100",host="host-01",chip="pci0000:00_0000:00:18_3",chip_name="k10temp"}'
         values: "1x20 _x40"
       - series: 'node_hwmon_fan_rpm{job="node",instance="host-02:9100",host="host-02",chip="platform_nct6775_656",sensor="fan5"}'
-        values: "0x7 512 0x12 _x40"
+        values: "0x7 512 0x11 _x40"
       - series: 'node_hwmon_chip_names{job="node",instance="host-02:9100",host="host-02",chip="pci0000:00_0000:00:18_3",chip_name="k10temp"}'
         values: "1x60"
     alert_rule_test:
