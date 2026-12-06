@@ -1,11 +1,17 @@
 ---
 # Mainboard sensors from the node_exporter hwmon collector. The hardware_sensors role loads the fan-controller driver.
 # Fan rules only look at Super-I/O chips (chip="platform_*"): GPU fans stop at idle by design.
-# Unconnected headers always read 0 RPM, so a fan input counts as connected once it reported RPM above 0 within
-# 30 days. A fan that never spun since its driver was loaded is not covered; HostCpuTemperatureHigh catches the result.
+# Unconnected headers read 0 RPM, so a fan input counts as connected once it read above 0 RPM for a full 15 minutes
+# within the lookback window. Some boards report single-sample glitches (such as 512 RPM) on inputs with no tachometer
+# wired; requiring 15 minutes in a row ignores them. The subquery `(...[15m])[<range>:15m]` checks each 15-minute window
+# aligned to the step; any run of 30 minutes above 0 RPM contains such a window. A window must also hold at least two
+# samples, so a glitch that is the only sample after a scrape gap (such as a reboot) does not count either.
+# The window equals the step, so an uncached evaluation reads every raw sample once; VictoriaMetrics caches the
+# aligned 15-minute results between evaluations.
+# A fan that never spun since its driver was loaded is not covered; HostCpuTemperatureHigh catches the result.
 groups:
   - name: hardware_sensors
-    interval: 5m # max_over_time over 30 days is expensive; the for: durations are 5m and longer
+    interval: 5m # the 30-day subquery is expensive; the for: durations are 5m and longer
     rules:
 
       # temp1 is Tctl on AMD (k10temp) and the package temperature on Intel (coretemp).
@@ -26,20 +32,27 @@ groups:
       - alert: HostFanStopped
         expr: |
           node_hwmon_fan_rpm{chip=~"platform_.*"} == 0
-          and on (instance, chip, sensor) max_over_time(node_hwmon_fan_rpm{chip=~"platform_.*"}[30d]) > 0
+          and on (instance, chip, sensor)
+            max_over_time((
+              min_over_time(node_hwmon_fan_rpm{chip=~"platform_.*"}[15m]) > 0
+              and count_over_time(node_hwmon_fan_rpm{chip=~"platform_.*"}[15m]) > 1
+            )[30d:15m])
         for: 5m
         labels:
           team: ops
           severity: critical
         annotations:
           summary: "Fan {{ $labels.sensor }} of {{ $labels.host }} stopped"
-          description: "Fan input {{ $labels.sensor }} ({{ $labels.chip }}) of {{ $labels.host }} spun within the last 30 days and has read 0 RPM for 5 minutes. A stopped CPU fan makes the CPU throttle; have the fan checked or replaced. A fan removed on purpose, or a header in 0 RPM fan-stop mode, keeps this firing until 30 days after its last reading above 0."
+          description: "Fan input {{ $labels.sensor }} ({{ $labels.chip }}) of {{ $labels.host }} spun for at least 15 minutes in a row within the last 30 days and has read 0 RPM for 5 minutes. A stopped CPU fan makes the CPU throttle; have the fan checked or replaced. A fan removed on purpose, or a header in 0 RPM fan-stop mode, keeps this firing until 30 days after it last spun for 15 minutes."
 
-      # A fan reported within 7 days is gone while node_exporter still reports other hwmon chips:
+      # A fan that spun for 15 minutes within 7 days is gone while node_exporter still reports other hwmon chips:
       # the driver did not load after a reboot. After a board swap this fires until the 7 days pass.
       - alert: HostFanSensorMissing
         expr: |
-          max_over_time(node_hwmon_fan_rpm{chip=~"platform_.*"}[7d]) > 0
+          max_over_time((
+            min_over_time(node_hwmon_fan_rpm{chip=~"platform_.*"}[15m]) > 0
+            and count_over_time(node_hwmon_fan_rpm{chip=~"platform_.*"}[15m]) > 1
+          )[7d:15m])
           unless on (instance, chip, sensor) node_hwmon_fan_rpm
           and on (instance) node_hwmon_chip_names
         for: 15m
@@ -48,4 +61,4 @@ groups:
           severity: warning
         annotations:
           summary: "Fan {{ $labels.sensor }} of {{ $labels.host }} not reported"
-          description: "{{ $labels.host }} reported fan input {{ $labels.sensor }} on chip {{ $labels.chip }} within the last 7 days, but node_exporter has not reported it for 15 minutes. Check that the sensor driver is loaded (lsmod, /etc/modules-load.d/) and rerun the hardware_sensors role."
+          description: "{{ $labels.host }} reported fan input {{ $labels.sensor }} on chip {{ $labels.chip }} spinning for at least 15 minutes in a row within the last 7 days, but node_exporter has not reported it for 15 minutes. Check that the sensor driver is loaded (lsmod, /etc/modules-load.d/) and rerun the hardware_sensors role."
