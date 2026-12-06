@@ -45,52 +45,68 @@ tests:
               summary: "CPU of host-03 at 95 °C"
               description: "The CPU of host-03 has been above 90 °C for 15 minutes, at or near its throttling limit. Check the CPU fan (HostFanStopped) and the cooler."
 
-  # host-01's CPU fan spins until 5m, then reads 0 RPM and fires after `for: 5m`.
-  # fan1 is unconnected and never spun; the GPU fan (PCI chip) may stop at idle.
+  # host-01's CPU fan spins until 15m, which covers the aligned 15m subquery window (0m, 15m]. It reads 0 RPM from
+  # 16m and fires after `for: 5m`. fan1 is unconnected and never spun; the GPU fan (PCI chip) may stop at idle.
+  # host-02 has no fan tachometer wired: fan5 reads 0 RPM except for a single glitch sample, which must not count.
   - interval: 1m
     input_series:
       - series: 'node_hwmon_fan_rpm{job="node",instance="host-01:9100",host="host-01",chip="platform_nct6775_656",sensor="fan2"}'
-        values: "2100x5 0x20"
+        values: "2100x15 0x30"
       - series: 'node_hwmon_fan_rpm{job="node",instance="host-01:9100",host="host-01",chip="platform_nct6775_656",sensor="fan1"}'
-        values: "0x25"
+        values: "0x45"
       - series: 'node_hwmon_fan_rpm{job="node",instance="host-01:9100",host="host-01",chip="0000:00:03_1_0000:09:00_0",sensor="fan1"}'
-        values: "900x5 0x20"
+        values: "900x15 0x30"
+      - series: 'node_hwmon_fan_rpm{job="node",instance="host-02:9100",host="host-02",chip="platform_nct6775_656",sensor="fan5"}'
+        values: "0x7 512 0x37"
     alert_rule_test:
-      - eval_time: 10m
+      - eval_time: 20m
         groupname: hardware_sensors
         alertname: HostFanStopped
         exp_alerts: []
-      - eval_time: 15m
+      - eval_time: 25m
         groupname: hardware_sensors
         alertname: HostFanStopped
         exp_alerts:
           - exp_labels: {severity: critical, team: ops, job: node, instance: "host-01:9100", host: host-01, chip: platform_nct6775_656, sensor: fan2}
             exp_annotations:
               summary: "Fan fan2 of host-01 stopped"
-              description: "Fan input fan2 (platform_nct6775_656) of host-01 spun within the last 30 days and has read 0 RPM for 5 minutes. A stopped CPU fan makes the CPU throttle; have the fan checked or replaced. A fan removed on purpose, or a header in 0 RPM fan-stop mode, keeps this firing until 30 days after its last reading above 0."
+              description: "Fan input fan2 (platform_nct6775_656) of host-01 spun for at least 15 minutes in a row within the last 30 days and has read 0 RPM for 5 minutes. A stopped CPU fan makes the CPU throttle; have the fan checked or replaced. A fan removed on purpose, or a header in 0 RPM fan-stop mode, keeps this firing until 30 days after it last spun for 15 minutes."
+      - eval_time: 40m
+        groupname: hardware_sensors
+        alertname: HostFanStopped
+        exp_alerts:
+          - exp_labels: {severity: critical, team: ops, job: node, instance: "host-01:9100", host: host-01, chip: platform_nct6775_656, sensor: fan2}
+            exp_annotations:
+              summary: "Fan fan2 of host-01 stopped"
+              description: "Fan input fan2 (platform_nct6775_656) of host-01 spun for at least 15 minutes in a row within the last 30 days and has read 0 RPM for 5 minutes. A stopped CPU fan makes the CPU throttle; have the fan checked or replaced. A fan removed on purpose, or a header in 0 RPM fan-stop mode, keeps this firing until 30 days after it last spun for 15 minutes."
 
-  # host-03 reboots at 10m without the fan driver: its fan disappears while the CPU chip is still reported.
-  # host-01 goes down completely at 10m (no hwmon chip at all), which is not a sensor problem.
+  # host-03 reboots at 20m without the fan driver: its fan disappears while the CPU chip is still reported.
+  # host-01 goes down completely at 20m (no hwmon chip at all), which is not a sensor problem.
+  # host-02 also loses its driver at 20m, but its fan5 only had a single glitch sample above 0 and is not connected.
   - interval: 1m
     input_series:
       - series: 'node_hwmon_fan_rpm{job="node",instance="host-03:9100",host="host-03",chip="platform_nct6775_656",sensor="fan2"}'
-        values: "2300x10 _x40"
+        values: "2300x20 _x40"
       - series: 'node_hwmon_chip_names{job="node",instance="host-03:9100",host="host-03",chip="pci0000:00_0000:00:18_3",chip_name="k10temp"}'
-        values: "1x50"
+        values: "1x60"
       - series: 'node_hwmon_fan_rpm{job="node",instance="host-01:9100",host="host-01",chip="platform_nct6775_656",sensor="fan2"}'
-        values: "2100x10 _x40"
+        values: "2100x20 _x40"
       - series: 'node_hwmon_chip_names{job="node",instance="host-01:9100",host="host-01",chip="pci0000:00_0000:00:18_3",chip_name="k10temp"}'
-        values: "1x10 _x40"
+        values: "1x20 _x40"
+      - series: 'node_hwmon_fan_rpm{job="node",instance="host-02:9100",host="host-02",chip="platform_nct6775_656",sensor="fan5"}'
+        values: "0x7 512 0x12 _x40"
+      - series: 'node_hwmon_chip_names{job="node",instance="host-02:9100",host="host-02",chip="pci0000:00_0000:00:18_3",chip_name="k10temp"}'
+        values: "1x60"
     alert_rule_test:
-      - eval_time: 15m
+      - eval_time: 25m
         groupname: hardware_sensors
         alertname: HostFanSensorMissing
         exp_alerts: []
-      - eval_time: 45m
+      - eval_time: 55m
         groupname: hardware_sensors
         alertname: HostFanSensorMissing
         exp_alerts:
           - exp_labels: {severity: warning, team: ops, job: node, instance: "host-03:9100", host: host-03, chip: platform_nct6775_656, sensor: fan2}
             exp_annotations:
               summary: "Fan fan2 of host-03 not reported"
-              description: "host-03 reported fan input fan2 on chip platform_nct6775_656 within the last 7 days, but node_exporter has not reported it for 15 minutes. Check that the sensor driver is loaded (lsmod, /etc/modules-load.d/) and rerun the hardware_sensors role."
+              description: "host-03 reported fan input fan2 on chip platform_nct6775_656 spinning for at least 15 minutes in a row within the last 7 days, but node_exporter has not reported it for 15 minutes. Check that the sensor driver is loaded (lsmod, /etc/modules-load.d/) and rerun the hardware_sensors role."
