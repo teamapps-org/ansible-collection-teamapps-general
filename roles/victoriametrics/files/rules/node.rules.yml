@@ -5,14 +5,40 @@
 groups:
   - name: systemd
     rules:
+      # One alert per failed unit, named. Needs the node_exporter systemd
+      # collector to export node_systemd_unit_state for the unit. node_exporter
+      # anchors --collector.systemd.unit-include, so '.+\.service' works and
+      # '\.service$' matches no unit at all.
       - alert: SystemdServiceFailed
-        expr: 'node_systemd_units{job="node", state="failed"} != 0'
+        expr: 'node_systemd_unit_state{job="node", state="failed"} == 1'
         for: 5m
         labels:
           severity: warning
         annotations:
-          description: 'Systemd service {{ $labels.name }} failed on host {{ $labels.host }}, check with `systemctl --failed`'
+          description: 'Systemd service {{ $labels.name }} failed on host {{ $labels.host }}, check with `systemctl status {{ $labels.name }}`'
           summary: 'Service {{ $labels.name }} failed on host {{ $labels.host }}'
+
+      # Failed units that SystemdServiceFailed does not name: units outside the
+      # collector's unit-include (timers, mounts, sockets) and hosts whose
+      # node_exporter exports no node_systemd_unit_state at all. The value is
+      # the difference, so {{ $value }} counts only the unnamed units.
+      - alert: SystemdUnitFailed
+        expr: |
+          (
+              node_systemd_units{job="node", state="failed"}
+            - on (instance) group_left ()
+              (
+                  sum by (instance) (node_systemd_unit_state{job="node", state="failed"})
+                or on (instance)
+                  sum by (instance) (node_systemd_units{job="node", state="failed"}) * 0
+              )
+          ) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          description: '{{ $value }} failed systemd unit(s) on host {{ $labels.host }} without a SystemdServiceFailed alert, check with `systemctl --failed`'
+          summary: 'Unnamed failed systemd unit(s) on host {{ $labels.host }}'
 
   - name: zfs
     rules:

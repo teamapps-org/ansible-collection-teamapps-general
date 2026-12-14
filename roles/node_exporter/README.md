@@ -31,7 +31,8 @@ node_exporter_textfile_dir: "/var/lib/node_exporter"
 
 node_exporter_enabled_collectors:
   - systemd:
-      unit-include: "\\.service$"
+      # node_exporter anchors the pattern as ^(?:...)$, so it must match the whole unit name
+      unit-include: ".+\\.service"
   #     unit-exclude: ^(nginx)\.service$
   - textfile:
       directory: "{{ node_exporter_textfile_dir }}"
