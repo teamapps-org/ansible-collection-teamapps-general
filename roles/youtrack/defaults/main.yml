@@ -10,4 +10,17 @@ youtrack_container_memory_limit: 7000M
 youtrack_container_memory_reservation: 2048M
 youtrack_jvm_options_custom: ''
 
+# false: the role leaves conf/youtrack.jvmoptions alone. From YouTrack 2026.3
+# on the file is a plain Java argument file that also holds the base URL; the
+# upgrade from an earlier version rewrites it. Keep this false from before
+# that upgrade until the template matches the migrated file.
+youtrack_manage_jvm_options: true
+
+# First start of YouTrack 2026.3 or later on the data of an earlier version:
+# the image exits with code 3 until the backup is confirmed. Set to true for
+# that one run only (-e youtrack_upgrade_backup_confirmed=true). Docker then
+# also does not restart the container, so a failed data migration is not
+# attempted a second time. Run the role again without it after the upgrade.
+youtrack_upgrade_backup_confirmed: false
+
 youtrack_webproxy_path: '{{ webproxy_path | default("/container/webproxy") }}'
