@@ -36,6 +36,7 @@
     owner: '13001' # youtrack inside container
     group: '13001' # youtrack inside container
     mode: '0644'
+  when: youtrack_manage_jvm_options | bool
   notify: youtrack_restart
 
 - name: proxy config tuning

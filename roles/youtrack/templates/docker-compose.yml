@@ -11,9 +11,16 @@ services:
       - ./backups:/opt/youtrack/backups
     environment:
       VIRTUAL_HOST: {{ youtrack_domain }}
+      # The 2026.3 image exposes 8443 too. With more than one exposed port the proxy takes port 80.
+      VIRTUAL_PORT: 8080
       LETSENCRYPT_HOST: {{ youtrack_domain }}
       LETSENCRYPT_EMAIL: {{ letsencrypt_email }}
+{% if youtrack_upgrade_backup_confirmed | bool %}
+      JETBRAINS_YOUTRACK_UPGRADE_BACKUP_CONFIRMED: 'true'
+    restart: 'no'
+{% else %}
     restart: unless-stopped
+{% endif %}
     expose:
       - 8080
     networks:
