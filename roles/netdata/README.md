@@ -12,6 +12,15 @@ The APT cache refreshes when the repository, legacy files or signing key change.
 Set `netdata_apt_suite` when packagecloud has no suite for the host's release, for example `noble` on a newer Ubuntu release.
 In check mode on a host without `python3-debian`, the repository task is skipped, because only a real run installs the dependency.
 
+packagecloud only has Netdata up to 2.0.x and no suites for Ubuntu 26.04 or Debian 13. The official repository has current releases for them:
+
+```yaml
+netdata_apt_uri: "https://repository.netdata.cloud/repos/stable/{{ ansible_facts.distribution | lower }}/"
+netdata_apt_suite: '{{ ansible_facts.distribution_release }}/'
+netdata_apt_components: []
+netdata_apt_signing_key: netdatabot.gpg  # fingerprint 6E15 5DC1 5390 6B73 765A 74A9 9DD4 A74C ECFA 8F4F
+```
+
 ## Docker Webproxy integration
 
 The docker-compose.yml file is used to forward requests from the docker network (webproxy) to netdata listening on localhost:19999.
