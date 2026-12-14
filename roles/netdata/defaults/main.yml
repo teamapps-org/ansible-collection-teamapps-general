@@ -21,8 +21,13 @@ netdata_bind_to: '127.0.0.1:19999'
 # Set to false if you don't want to install/manage netdata on a host/group
 netdata_manage_netdata: true
 
+# APT repository: packagecloud by default. For the official repository see the README.
+netdata_apt_uri: "https://packagecloud.io/netdata/netdata/{{ ansible_facts.distribution | lower }}/"
 # APT suite of the packagecloud repository; override it when packagecloud has no suite for the host's release
 netdata_apt_suite: '{{ ansible_facts.distribution_release }}'
+netdata_apt_components: [main]
+# file in the role's files/ dir, deployed to /usr/share/keyrings/
+netdata_apt_signing_key: netdata.gpg
 
 netdata_alarm_send_email: false
 netdata_alarm_send_slack: false

@@ -45,8 +45,8 @@
 
 - name: deploy netdata signing key
   copy:
-    src: netdata.gpg
-    dest: /usr/share/keyrings/netdata.gpg
+    src: '{{ netdata_apt_signing_key }}'
+    dest: '/usr/share/keyrings/{{ netdata_apt_signing_key }}'
     owner: root
     group: root
     mode: '0644'
@@ -68,11 +68,12 @@
   ansible.builtin.deb822_repository:
     name: netdata
     types: [deb]
-    uris: https://packagecloud.io/netdata/netdata/ubuntu/
+    uris: '{{ netdata_apt_uri }}'
     suites: '{{ netdata_apt_suite }}'
-    components: [main]
+    # a flat repository (suite ending in /) takes no components
+    components: '{{ netdata_apt_components if netdata_apt_components | length > 0 else omit }}'
     architectures: [amd64]
-    signed_by: /usr/share/keyrings/netdata.gpg
+    signed_by: '/usr/share/keyrings/{{ netdata_apt_signing_key }}'
   register: netdata_repository
   # deb822_repository fails in check mode without python3-debian, which the task above only installs for real
   when: not ansible_check_mode or netdata_apt_dependencies is not changed
