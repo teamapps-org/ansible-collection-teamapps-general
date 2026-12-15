@@ -105,7 +105,12 @@
     minute: "{{ zfs_snap_metrics_cron_interval }}"
     hour: "*"
     user: root
-    job: '/usr/local/bin/zfs_snap_metrics.sh > {{ zfs_metrics_textfile_dir }}/zfs_snap_metrics.prom.new && mv {{ zfs_metrics_textfile_dir }}/zfs_snap_metrics.prom.new {{ zfs_metrics_textfile_dir }}/zfs_snap_metrics.prom'
+    # flock skips a run while the previous one is still running. Without it,
+    # the new run truncates the .new file that the previous run still writes.
+    job: >-
+      flock -n /run/lock/zfs_snap_metrics.cron.lock
+      sh -c '/usr/local/bin/zfs_snap_metrics.sh > {{ zfs_metrics_textfile_dir }}/zfs_snap_metrics.prom.new
+      && mv {{ zfs_metrics_textfile_dir }}/zfs_snap_metrics.prom.new {{ zfs_metrics_textfile_dir }}/zfs_snap_metrics.prom'
     cron_file: zfs_snap_metrics
   when:
     - zfs_reg__zpool_stat.stat.exists
@@ -134,7 +139,10 @@
     minute: "*/5"
     hour: "*"
     user: root
-    job: '/usr/local/bin/zfs_dataset_property_metrics.sh {{ zfs__include_args }} {{ zfs__exclude_args }} > {{ zfs_metrics_textfile_dir }}/zfs_dataset_property_metrics.prom.new && mv {{ zfs_metrics_textfile_dir }}/zfs_dataset_property_metrics.prom.new {{ zfs_metrics_textfile_dir }}/zfs_dataset_property_metrics.prom'
+    job: >-
+      flock -n /run/lock/zfs_dataset_property_metrics.cron.lock
+      sh -c '/usr/local/bin/zfs_dataset_property_metrics.sh {{ zfs__include_args }} {{ zfs__exclude_args }} > {{ zfs_metrics_textfile_dir }}/zfs_dataset_property_metrics.prom.new
+      && mv {{ zfs_metrics_textfile_dir }}/zfs_dataset_property_metrics.prom.new {{ zfs_metrics_textfile_dir }}/zfs_dataset_property_metrics.prom'
     cron_file: zfs_dataset_property_metrics
   when:
     - zfs_reg__zpool_stat.stat.exists
