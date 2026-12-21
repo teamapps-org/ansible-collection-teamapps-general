@@ -15,7 +15,9 @@ See `defaults/main.yml`
 
 Set `backuppc_allowed_sources` to a list of public addresses or networks. Other clients get 403.
 The address check needs the `ansible.utils` collection and the Python package `netaddr` on the
-controller.
+controller. The activation uses `community.docker` and `docker compose` on the host.
+`backuppc_webproxy_path` is the webproxy directory on the host. Default: `webproxy_path`, or
+`/container/webproxy`.
 The role writes `vhost.d/<backuppc_domain>_location` in the webproxy (`teamapps.general.webproxy`).
 nginx-proxy puts this file in `location /` of the HTTPS server. The ACME http-01 location on port 80
 and `/.well-known/security.txt` stay open.
@@ -29,6 +31,8 @@ and `/.well-known/security.txt` stay open.
 - The role restarts docker-gen and reloads nginx in the same run. Each run compares `default.conf`
   with the list and repairs a difference. It cannot see a failed nginx reload. Use an HTTP probe
   that expects 403 from outside.
+- In check mode the role does not restart docker-gen or reload nginx. The final comparison still
+  runs, except when the same run would change the file or the containers.
 
 ## Example Playbook
 

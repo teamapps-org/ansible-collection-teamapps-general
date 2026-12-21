@@ -1,0 +1,3 @@
+---
+backuppc__webproxy_location_file: '{{ backuppc_webproxy_path }}/data/vhost.d/{{ backuppc_domain }}_location'
+backuppc__webproxy_default_conf: '{{ backuppc_webproxy_path }}/data/conf.d/default.conf'

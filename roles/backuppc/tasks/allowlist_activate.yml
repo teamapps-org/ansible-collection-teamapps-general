@@ -66,7 +66,7 @@
 
     # A stale include of a removed file breaks each later nginx reload. A missing
     # include leaves the UI open. A failed `nginx -t` or HUP is not visible here,
-    # because nginx keeps its old config: the http_403 probe of the UI covers it.
+    # because nginx keeps its old config: an external HTTP probe that expects 403 covers it.
     - name: check that default.conf matches the allowlist state
       command: grep -c -F 'vhost.d/{{ backuppc_domain }}_location;' '{{ backuppc__webproxy_default_conf }}'
       register: backuppc__register_include_check

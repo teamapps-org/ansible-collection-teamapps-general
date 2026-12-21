@@ -15,8 +15,6 @@ backuppc_admin_users: ['backuppc']
 # http-01 and /.well-known/security.txt stay open. Requires teamapps.general.webproxy.
 backuppc_allowed_sources: []
 backuppc_webproxy_path: "{{ webproxy_path | default('/container/webproxy') }}"
-backuppc__webproxy_location_file: '{{ backuppc_webproxy_path }}/data/vhost.d/{{ backuppc_domain }}_location'
-backuppc__webproxy_default_conf: '{{ backuppc_webproxy_path }}/data/conf.d/default.conf'
 
 # pull docker images (docker compose pull), used for updating
 backuppc_docker_pull: '{{ global_docker_pull | default(False) }}'
