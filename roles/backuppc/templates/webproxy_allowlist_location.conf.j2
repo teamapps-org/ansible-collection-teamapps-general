@@ -1,0 +1,6 @@
+{{ ansible_managed | comment }}
+# teamapps.general.backuppc: backuppc_allowed_sources
+{% for source in backuppc_allowed_sources %}
+allow {{ source }};
+{% endfor %}
+deny all;

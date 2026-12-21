@@ -35,6 +35,9 @@
     group: root
     mode: '0640'
 
+- name: BackupPC web UI allowlist
+  import_tasks: allowlist.yml
+
 - name: backuppc_docker-compose-up
   community.docker.docker_compose_v2:
     project_src: '{{ backuppc_path }}'
@@ -42,6 +45,9 @@
     pull: "{{ backuppc_docker_pull | ternary('always', 'policy') }}"
   register: backuppc__register_compose
   tags: compose_up
+
+- name: BackupPC web UI allowlist activation
+  import_tasks: allowlist_activate.yml
 
 - name: print actions by compose # noqa no-handler
   vars:

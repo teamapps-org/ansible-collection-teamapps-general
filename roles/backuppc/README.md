@@ -11,6 +11,25 @@ copy to `{{ backuppc_datapath }}/home/.ssh/id_ed25519.pub`
 
 See `defaults/main.yml`
 
+## Limit the web UI to source addresses
+
+Set `backuppc_allowed_sources` to a list of public addresses or networks. Other clients get 403.
+The address check needs the `ansible.utils` collection and the Python package `netaddr` on the
+controller.
+The role writes `vhost.d/<backuppc_domain>_location` in the webproxy (`teamapps.general.webproxy`).
+nginx-proxy puts this file in `location /` of the HTTPS server. The ACME http-01 location on port 80
+and `/.well-known/security.txt` stay open.
+
+- The role accepts only public addresses with a prefix of at least /24 (IPv4) or /48 (IPv6). IPv6
+  clients reach nginx through `docker-proxy` and show the bridge gateway of the webproxy network as
+  source. An entry that covers that network opens the UI to every IPv6 client. A private admin
+  network cannot be used here.
+- The file replaces `vhost.d/default_location` for this vhost. Settings from
+  `webproxy_default_location_custom` or `webproxy_access_log_off` do not apply to it.
+- The role restarts docker-gen and reloads nginx in the same run. Each run compares `default.conf`
+  with the list and repairs a difference. It cannot see a failed nginx reload. Use an HTTP probe
+  that expects 403 from outside.
+
 ## Example Playbook
 
 ~~~yaml
