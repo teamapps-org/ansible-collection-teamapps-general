@@ -1,0 +1,36 @@
+---
+# Limit the BackupPC web UI to backuppc_allowed_sources. nginx-proxy includes
+# vhost.d/<domain>_location in `location /` of the HTTPS server only. The ACME
+# location on port 80 and /.well-known/security.txt stay open.
+# Runs before compose up, so docker-gen sees the file when the container starts.
+# allowlist_activate.yml makes nginx use it.
+
+# IPv6 clients reach nginx through docker-proxy with the bridge gateway as
+# source address. An entry that covers the webproxy network opens the UI to IPv6.
+- name: check backuppc_allowed_sources
+  assert:
+    that:
+      - item | ansible.utils.ipaddr('public') is truthy
+      - (item | ansible.utils.ipaddr('prefix') | int) >= (((item | ansible.utils.ipv4) is truthy) | ternary(24, 48))
+    fail_msg: >-
+      {{ item }}: backuppc_allowed_sources accepts public addresses only,
+      with a prefix of at least /24 (IPv4) or /48 (IPv6).
+    quiet: true
+  loop: '{{ backuppc_allowed_sources }}'
+
+- name: write the BackupPC allowlist for the webproxy
+  template:
+    src: webproxy_allowlist_location.conf.j2
+    dest: '{{ backuppc__webproxy_location_file }}'
+    owner: root
+    group: root
+    mode: '0644'
+  when: backuppc_allowed_sources | length > 0
+  register: backuppc__register_allowlist_present
+
+- name: remove the BackupPC allowlist from the webproxy
+  file:
+    path: '{{ backuppc__webproxy_location_file }}'
+    state: absent
+  when: backuppc_allowed_sources | length == 0
+  register: backuppc__register_allowlist_absent

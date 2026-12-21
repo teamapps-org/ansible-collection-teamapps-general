@@ -10,6 +10,12 @@ backuppc_htpasswd:
 #   example:$2y$05$FKZudtjvFczlcV.6dtp8auCn.rrad9KWK0ffXXl6TiW5.tvF2cRg2
 backuppc_admin_users: ['backuppc']
 
+# Public addresses that may open the web UI. Empty: no limit.
+# Others get 403. Only `location /` of the HTTPS server gets the limit, so ACME
+# http-01 and /.well-known/security.txt stay open. Requires teamapps.general.webproxy.
+backuppc_allowed_sources: []
+backuppc_webproxy_path: "{{ webproxy_path | default('/container/webproxy') }}"
+
 # pull docker images (docker compose pull), used for updating
 backuppc_docker_pull: '{{ global_docker_pull | default(False) }}'
 
